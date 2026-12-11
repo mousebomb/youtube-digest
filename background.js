@@ -4,7 +4,7 @@
  * This is the "brain" of the extension. It runs in the background and handles:
  * 1. Opening the side panel when the user clicks the extension icon
  * 2. Fetching YouTube transcripts via Supadata API
- * 3. Calling DeepSeek to analyze the transcript
+ * 3. Calling OpenCode Go to analyze the transcript
  * 4. Sending results back to the side panel
  *
  * Think of it like a backend server — it does the heavy lifting
@@ -74,16 +74,27 @@ async function loadPromptSection(fileName, heading, variables = {}) {
   return prompt;
 }
 
+// OpenCode Go 要求第三方客户端为每个会话提供稳定的 session ID，用于路由和
+// prompt 缓存。这里把「一个视频」视为一个会话；视频 ID 本身是公开信息。
+function opencodeSessionId(videoId) {
+  const normalized = String(videoId || "").trim();
+  const safe = /^[A-Za-z0-9:_-]{1,128}$/.test(normalized)
+    ? normalized
+    : "unknown";
+  return `ytd-${safe}`;
+}
+
 async function requestAiCompletion({
   messages,
   maxTokens,
   temperature,
   responseFormat,
+  sessionVideoId,
 }) {
   const settings = await getSettings();
   if (!settings.aiApiKey) {
     const error = new Error(
-      "DeepSeek API key not configured. Open YouTube Digest Settings.",
+      "OpenCode Go API key not configured. Open YouTube Digest Settings.",
     );
     error.code = "NO_AI_KEY";
     throw error;
@@ -97,8 +108,14 @@ async function requestAiCompletion({
   if (responseFormat) {
     body.response_format = responseFormat;
   }
-  // Product features need bounded, predictable latency rather than reasoning traces.
-  body.thinking = { type: "disabled" };
+  // OpenCode Go 是 OpenAI 兼容接口，不识别 DeepSeek 官方的 thinking 参数。
+  const headers = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${settings.aiApiKey}`,
+  };
+  if (settings.provider === "opencode-go") {
+    headers["x-opencode-session"] = opencodeSessionId(sessionVideoId);
+  }
 
   const controller = new AbortController();
   let timeoutKind = "";
@@ -127,16 +144,13 @@ async function requestAiCompletion({
       YTD_SETTINGS.chatCompletionsUrl(),
       {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${settings.aiApiKey}`,
-        },
+        headers,
         body: JSON.stringify(body),
         signal: controller.signal,
       },
     );
-    // Receiving headers proves DeepSeek is still making progress. DeepSeek
-    // may then send blank-line body chunks while a non-streaming request queues.
+    // Receiving headers proves OpenCode Go is still making progress. It may
+    // then send blank-line body chunks while a non-streaming request queues.
     resetIdleTimeout();
 
     const data = await readBoundedAiResponse(response, resetIdleTimeout);
@@ -145,7 +159,7 @@ async function requestAiCompletion({
       const error = new Error(
         errorData.error?.message ||
           errorData.message ||
-          `DeepSeek error: ${response.status}`,
+          `OpenCode Go error: ${response.status}`,
       );
       error.status = response.status;
       throw error;
@@ -153,7 +167,7 @@ async function requestAiCompletion({
 
     const text = data.choices?.[0]?.message?.content;
     if (typeof text !== "string" || !text.trim()) {
-      const error = new Error("DeepSeek returned an empty response.");
+      const error = new Error("OpenCode Go returned an empty response.");
       error.code = "EMPTY_AI_RESPONSE";
       throw error;
     }
@@ -162,14 +176,14 @@ async function requestAiCompletion({
   } catch (error) {
     if (timeoutKind === "idle") {
       const timeoutError = new Error(
-        "DeepSeek request was inactive for 50 seconds. Please Retry.",
+        "OpenCode Go request was inactive for 50 seconds. Please Retry.",
       );
       timeoutError.code = "AI_IDLE_TIMEOUT";
       throw timeoutError;
     }
     if (timeoutKind === "hard") {
       const timeoutError = new Error(
-        "DeepSeek request exceeded the 120-second limit. Please Retry.",
+        "OpenCode Go request exceeded the 120-second limit. Please Retry.",
       );
       timeoutError.code = "AI_HARD_TIMEOUT";
       throw timeoutError;
@@ -190,13 +204,13 @@ async function readBoundedAiResponse(response, onActivity) {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      // Every received chunk is activity, including DeepSeek's blank lines.
+      // Every received chunk is activity, including OpenCode Go's blank lines.
       onActivity();
       const byteLength = value?.byteLength ?? 0;
       responseBytes += byteLength;
       if (responseBytes > AI_PROVIDER_MAX_RESPONSE_BYTES) {
         await reader.cancel?.().catch(() => {});
-        const error = new Error("DeepSeek response exceeded the 2 MiB limit.");
+        const error = new Error("OpenCode Go response exceeded the 2 MiB limit.");
         error.code = "AI_RESPONSE_TOO_LARGE";
         throw error;
       }
@@ -213,7 +227,7 @@ async function readBoundedAiResponse(response, onActivity) {
     onActivity();
     const byteLength = new TextEncoder().encode(responseText).byteLength;
     if (byteLength > AI_PROVIDER_MAX_RESPONSE_BYTES) {
-      const error = new Error("DeepSeek response exceeded the 2 MiB limit.");
+      const error = new Error("OpenCode Go response exceeded the 2 MiB limit.");
       error.code = "AI_RESPONSE_TOO_LARGE";
       throw error;
     }
@@ -366,6 +380,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       message.channelName,
       message.videoDescription,
       message.videoDuration,
+      message.videoId,
     )
       .then(sendResponse)
       .catch((err) => sendResponse({ error: err.message }));
@@ -373,11 +388,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.action === "explainSelection") {
-    // Explain selected text using DeepSeek.
+    // Explain selected text using OpenCode Go.
     handleExplainSelection(
       message.selectedText,
       message.transcriptContext,
       message.videoTitle,
+      message.videoId,
     )
       .then(sendResponse)
       .catch((err) => sendResponse({ error: err.message }));
@@ -422,13 +438,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  // Translation: send content to DeepSeek.
+  // Translation: send content to OpenCode Go.
   if (message.action === "translateContent") {
     handleTranslateContent(
       message.content,
       message.contentType,
       message.targetLanguage,
       message.videoTitle,
+      message.videoId,
     )
       .then(sendResponse)
       .catch((err) => sendResponse({ success: false, error: err.message }));
@@ -752,7 +769,7 @@ async function handleFetchTranscript(videoId, tabId) {
           // Plain text without timestamps (for display/export)
           transcriptTextPlain += cleanText + " ";
 
-          // Timestamped text for DeepSeek (format: [MM:SS] text)
+          // Timestamped text for the AI (format: [MM:SS] text)
           // This allows the model to reference actual transcript positions.
           transcriptTextTimestamped += `[${timestamp}] ${cleanText}\n`;
         }
@@ -905,7 +922,7 @@ function parseLooseJson(text) {
 // ============================================================
 
 /**
- * Sends the transcript to DeepSeek for analysis.
+ * Sends the transcript to OpenCode Go for analysis.
  *
  * The prompt asks the model to produce chapters covering the whole video
  * and 3-5 key quotes with timestamps.
@@ -921,6 +938,7 @@ async function handleAnalyzeTranscript(
   channelName,
   videoDescription,
   videoDuration,
+  videoId,
 ) {
   try {
     const settings = await getSettings();
@@ -928,7 +946,8 @@ async function handleAnalyzeTranscript(
       return {
         success: false,
         error: "NO_AI_KEY",
-        message: "DeepSeek API key not configured. Open YouTube Digest Settings.",
+        message:
+          "OpenCode Go API key not configured. Open YouTube Digest Settings.",
       };
     }
 
@@ -984,6 +1003,7 @@ async function handleAnalyzeTranscript(
 
     debugLog("[YouTube Digest] Requesting video analysis", settings.aiModel);
     const { text: responseText } = await requestAiCompletion({
+      sessionVideoId: videoId,
       maxTokens: 8192,
       responseFormat: { type: "json_object" },
       messages: [
@@ -1009,14 +1029,14 @@ async function handleAnalyzeTranscript(
       return {
         success: false,
         error: "INVALID_AI_KEY",
-        message: "DeepSeek rejected the API key.",
+        message: "OpenCode Go rejected the API key.",
       };
     }
     if (error.status === 429) {
       return {
         success: false,
         error: "RATE_LIMITED",
-        message: "DeepSeek rate-limited this request. Try again shortly.",
+        message: "OpenCode Go rate-limited this request. Try again shortly.",
       };
     }
     return {
@@ -1030,7 +1050,7 @@ async function handleAnalyzeTranscript(
  * Validates all timestamps in the analysis and fixes any that exceed video duration.
  * This is a safety net to prevent hallucinated timestamps from reaching the UI.
  *
- * @param {Object} analysis - The parsed analysis from DeepSeek
+ * @param {Object} analysis - The parsed analysis from the AI provider
  * @param {number} maxSeconds - Maximum valid timestamp in seconds
  * @returns {Object} - Analysis with validated timestamps
  */
@@ -1124,7 +1144,7 @@ async function handleGetVideoInfo(tabId) {
 // ============================================================
 
 /**
- * Explains selected text using DeepSeek.
+ * Explains selected text using OpenCode Go.
  * Provides context, definitions, and clarification for complex terms.
  *
  * @param {string} selectedText - The text the user selected
@@ -1272,13 +1292,14 @@ async function handleSaveNote(
       }
     }
 
-    // Clean up the text with DeepSeek.
+    // Clean up the text with OpenCode Go.
     const cleanedText = await cleanupNoteText(
       matchedLine.text,
       beforeLine,
       afterLine,
       contextLines.join(" "),
       videoTitle,
+      videoId,
     );
 
     // Format timestamp as MM:SS
@@ -1321,7 +1342,7 @@ async function handleSaveNote(
 }
 
 /**
- * Cleans up transcript lines using DeepSeek.
+ * Cleans up transcript lines using OpenCode Go.
  * Takes the target line plus buffer sentences (1 before, 1 after).
  * Uses JSON output to prevent any preambles from appearing.
  */
@@ -1331,6 +1352,7 @@ async function cleanupNoteText(
   afterText,
   fullContext,
   videoTitle,
+  videoId,
 ) {
   const settings = await getSettings();
   if (!settings.aiApiKey) {
@@ -1357,6 +1379,7 @@ async function cleanupNoteText(
       variables,
     );
     const { text: resultText } = await requestAiCompletion({
+      sessionVideoId: videoId,
       maxTokens: 512,
       responseFormat: { type: "json_object" },
       messages: [
@@ -1453,6 +1476,7 @@ async function handleExplainSelection(
   selectedText,
   transcriptContext,
   videoTitle,
+  videoId,
 ) {
   try {
     const settings = await getSettings();
@@ -1460,7 +1484,7 @@ async function handleExplainSelection(
       return {
         success: false,
         error: "NO_AI_KEY",
-        message: "DeepSeek API key not configured.",
+        message: "OpenCode Go API key not configured.",
       };
     }
 
@@ -1482,6 +1506,7 @@ async function handleExplainSelection(
 
     debugLog("[YouTube Digest] Requesting selection explanation");
     const { text: explanation } = await requestAiCompletion({
+      sessionVideoId: videoId,
       maxTokens: 1024,
       messages: [
         { role: "system", content: systemPrompt },
@@ -1599,7 +1624,7 @@ function normalizeTranslatedSegmentBatch(parsed, sourceSegments) {
 }
 
 /**
- * Translates content using DeepSeek.
+ * Translates content using OpenCode Go.
  * @param {Object} content - JSON object containing semantic transcript segments
  * @param {string} contentType - 'transcriptBatch' or 'interfaceBatch'
  * @param {string} targetLanguage - 'zh' for Simplified Chinese
@@ -1611,6 +1636,7 @@ async function handleTranslateContent(
   contentType,
   targetLanguage,
   videoTitle,
+  videoId,
 ) {
   try {
     if (targetLanguage !== "zh") {
@@ -1628,7 +1654,7 @@ async function handleTranslateContent(
 
     const settings = await getSettings();
     if (!settings.aiApiKey) {
-      return { success: false, error: "DeepSeek API key not configured" };
+      return { success: false, error: "OpenCode Go API key not configured" };
     }
 
     const sourceSegments = validateTranscriptBatchRequest(content);
@@ -1649,6 +1675,7 @@ async function handleTranslateContent(
     );
     const userContent = JSON.stringify({ segments: sourceSegments });
     const translationOptions = {
+      videoId,
       temperature: 0.2,
       maxTokens: 1536,
       responseFormat: { type: "json_object" },
@@ -1659,10 +1686,11 @@ async function handleTranslateContent(
       translationOptions,
     );
 
-    // DeepSeek JSON mode can rarely return an empty content string. The prompt
-    // already requires JSON, so retry once without response_format.
+    // OpenCode Go JSON mode can rarely return an empty content string. The
+    // prompt already requires JSON, so retry once without response_format.
     if (!result.success && result.code === "EMPTY_AI_RESPONSE") {
       result = await callAiTranslation(systemPrompt, userContent, {
+        videoId,
         temperature: translationOptions.temperature,
         maxTokens: translationOptions.maxTokens,
       });
@@ -1685,7 +1713,7 @@ async function handleTranslateContent(
 }
 
 /**
- * Makes a single DeepSeek call for translation.
+ * Makes a single OpenCode Go call for translation.
  * Uses temperature 0.3 for consistent, predictable translations.
  *
  * @param {string} systemPrompt - The system-level instructions
@@ -1695,10 +1723,11 @@ async function handleTranslateContent(
 async function callAiTranslation(
   systemPrompt,
   userContent,
-  { temperature = 0.3, maxTokens = 8192, responseFormat } = {},
+  { videoId, temperature = 0.3, maxTokens = 8192, responseFormat } = {},
 ) {
   try {
     const { text } = await requestAiCompletion({
+      sessionVideoId: videoId,
       temperature,
       maxTokens,
       responseFormat,

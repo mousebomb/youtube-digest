@@ -805,6 +805,7 @@ async function translateInterfaceSegments(surface, segments, rerender) {
           contentType: "interfaceBatch",
           targetLanguage: "zh",
           videoTitle: currentVideoTitle,
+          videoId: currentVideoId,
         });
       } catch (error) {
         console.error("[YouTube Digest] Interface batch error:", error);
@@ -1543,6 +1544,7 @@ async function triggerAnalysis() {
       channelName: currentChannelName,
       videoDescription: currentVideoDescription,
       videoDuration: currentVideoDuration,
+      videoId: currentVideoId,
     });
 
     if (analysisVideoId !== currentVideoId || analysisGeneration !== digestGeneration) return;
@@ -1931,6 +1933,7 @@ async function showExplanation(selectedText) {
       selectedText: selectedText,
       transcriptContext: transcriptContext,
       videoTitle: currentVideoTitle,
+      videoId: currentVideoId,
     });
 
     const contentDiv = document.getElementById("explanationContent");
@@ -2777,6 +2780,7 @@ async function requestTranscriptTranslationBatch(
       contentType: "transcriptBatch",
       targetLanguage: "zh",
       videoTitle: currentVideoTitle,
+      videoId,
     });
 
     const isStale =

@@ -38,12 +38,12 @@
         <h1 data-i18n="heading">Bring your own API keys</h1>
         <p class="lede" data-i18n="lede">
           Keys stay in this Chrome profile and are sent only to Supadata and
-          DeepSeek. This open-source extension has no developer server or
+          OpenCode Go. This open-source extension has no developer server or
           analytics.
         </p>
       </header>
 
-      <p class="help">B 站字幕可直接使用，无需 Supadata Key。摘要、翻译及 AI 解释需要 DeepSeek Key。登录状态仅在 B 站页面内使用。</p>
+      <p class="help">B 站字幕可直接使用，无需 Supadata Key。摘要、翻译及 AI 解释需要 OpenCode Go Key。登录状态仅在 B 站页面内使用。</p>
       <form id="settingsForm">
         <section class="card">
           <h2 data-i18n="transcriptProvider">Transcript provider</h2>
@@ -81,14 +81,14 @@
             aria-label="Supported AI provider"
             data-i18n-aria-label="providerSummaryLabel"
           >
-            <span class="provider-name">DeepSeek V4 Flash</span>
+            <span class="provider-name">DeepSeek V4 Flash (OpenCode Go)</span>
             <span class="provider-badge" data-i18n="providerBadge"
               >Supported in this version</span
             >
           </div>
 
           <label for="aiApiKey" data-i18n="deepseekApiKeyLabel"
-            >DeepSeek API key</label
+            >OpenCode Go API key</label
           >
           <input
             id="aiApiKey"
@@ -96,24 +96,24 @@
             type="password"
             autocomplete="off"
             spellcheck="false"
-            placeholder="Paste your DeepSeek key"
+            placeholder="Paste your OpenCode Go key"
           />
           <p class="help">
             <span data-i18n="deepseekHelp"
-              >YouTube Digest uses DeepSeek V4 Flash for overviews,
-              explanations, translation, and note polishing.</span
+              >YouTube Digest uses DeepSeek V4 Flash via OpenCode Go for
+              overviews, explanations, translation, and note polishing.</span
             >
             <a
-              href="https://platform.deepseek.com/api_keys"
+              href="https://opencode.ai/auth"
               target="_blank"
               rel="noreferrer"
               data-i18n="deepseekLink"
-              >Create a DeepSeek API key</a
+              >Get your OpenCode Go API key</a
             ><span data-i18n="deepseekHelpSuffix">.</span>
           </p>
           <div class="privacy-note" data-i18n="privacyNote">
-            When you use AI features, DeepSeek receives the video transcript
-            and relevant video context. Review DeepSeek's terms and pricing
+            When you use AI features, OpenCode Go receives the video transcript
+            and relevant video context. Review OpenCode Go's terms and pricing
             before saving.
           </div>
         </section>
@@ -177,7 +177,7 @@
               and model you want to use.</span
             >
           </div>
-          <textarea id="customizationPrompt" rows="12" aria-describedby="customizationPromptReminder">Customize this local YouTube Digest workspace to use [PROVIDER] with [MODEL]. Work only in the current workspace. Before editing, verify that it contains manifest.json and that the manifest name is YouTube Digest. If verification fails, stop and ask me to open the extracted YouTube Digest project folder in my coding agent. Do not search other folders, edit a guessed copy, assume an installation path, or claim Chrome can reveal the absolute OS source path. Update the provider's API endpoint, request format, and minimum Chrome host permissions. Preserve bring-your-own-key and local Chrome storage. Never put API keys in source code, commits, logs, screenshots, this prompt, or chat; after the code is ready, tell me where to enter the key myself. Keep DeepSeek-only request fields and retry behavior isolated to DeepSeek. Handle provider-specific rules separately so one provider does not affect another. Update README.md, README.zh-CN.md, PRIVACY.md, SECURITY.md, and tests. Run npm test, npm run check, and npm run package. Then explain how to reload the unpacked extension and test it on a real YouTube video.</textarea>
+          <textarea id="customizationPrompt" rows="12" aria-describedby="customizationPromptReminder">Customize this local YouTube Digest workspace to use [PROVIDER] with [MODEL]. Work only in the current workspace. Before editing, verify that it contains manifest.json and that the manifest name is YouTube Digest. If verification fails, stop and ask me to open the extracted YouTube Digest project folder in my coding agent. Do not search other folders, edit a guessed copy, assume an installation path, or claim Chrome can reveal the absolute OS source path. Update the provider's API endpoint, request format, and minimum Chrome host permissions. Preserve bring-your-own-key and local Chrome storage. Never put API keys in source code, commits, logs, screenshots, this prompt, or chat; after the code is ready, tell me where to enter the key myself. Keep OpenCode Go-only request fields and retry behavior isolated to OpenCode Go. Handle provider-specific rules separately so one provider does not affect another. Update README.md, README.zh-CN.md, PRIVACY.md, SECURITY.md, and tests. Run npm test, npm run check, and npm run package. Then explain how to reload the unpacked extension and test it on a real YouTube video.</textarea>
           <div class="copy-actions">
             <button
               id="copyCustomizationPromptBtn"

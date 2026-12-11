@@ -7,9 +7,9 @@
 var YTD_SETTINGS = (() => {
   const STORAGE_KEY = "ytd_settings";
   const DEFAULTS = Object.freeze({
-    provider: "deepseek",
+    provider: "opencode-go",
     aiApiKey: "",
-    aiBaseUrl: "https://api.deepseek.com",
+    aiBaseUrl: "https://opencode.ai/zen/go/v1",
     aiModel: "deepseek-v4-flash",
     supadataApiKey: "",
   });

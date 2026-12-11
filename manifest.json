@@ -13,7 +13,7 @@
   "host_permissions": [
     "https://www.youtube.com/*",
     "https://api.supadata.ai/*",
-    "https://api.deepseek.com/*",
+    "https://opencode.ai/*",
     "https://www.bilibili.com/*"
   ],
   "action": {

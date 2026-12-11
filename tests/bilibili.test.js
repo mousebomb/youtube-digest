@@ -125,7 +125,7 @@ test("malformed captions and failed requests terminate with useful errors", asyn
 test("Bilibili access is limited to its video page; no cookies permission is added", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json")));
   assert.deepEqual(manifest.host_permissions, ["https://www.youtube.com/*", "https://api.supadata.ai/*",
-    "https://api.deepseek.com/*", "https://www.bilibili.com/*"]);
+    "https://opencode.ai/*", "https://www.bilibili.com/*"]);
   assert.ok(!manifest.permissions.includes("cookies"));
   assert.deepEqual(manifest.content_scripts[1].js, ["platforms.js", "bilibili-content.js"]);
 });

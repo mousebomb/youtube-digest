@@ -73,9 +73,9 @@ function loadSidepanelHelpers({
 
 function loadBackgroundHelpers({
   settings = {
-    provider: "deepseek",
+    provider: "opencode-go",
     aiApiKey: "test-key",
-    aiBaseUrl: "https://api.deepseek.com",
+    aiBaseUrl: "https://opencode.ai/zen/go/v1",
     aiModel: "deepseek-v4-flash",
   },
   fetchImpl = fetch,
@@ -482,10 +482,10 @@ test("background rejects unsupported language fallthrough and malformed batches"
   );
 });
 
-test("all AI product requests use DeepSeek non-thinking and JSON behavior", async () => {
-  const deepSeekRequests = [];
+test("all AI product requests use OpenCode Go session routing and JSON behavior", async () => {
+  const aiRequests = [];
   const successfulFetch = (requests) => async (_url, options) => {
-    requests.push(JSON.parse(options.body));
+    requests.push({ body: JSON.parse(options.body), headers: options.headers });
     return {
       ok: true,
       json: async () => ({
@@ -494,19 +494,32 @@ test("all AI product requests use DeepSeek non-thinking and JSON behavior", asyn
     };
   };
 
-  const deepSeek = loadBackgroundHelpers({
-    fetchImpl: successfulFetch(deepSeekRequests),
+  const helpers = loadBackgroundHelpers({
+    fetchImpl: successfulFetch(aiRequests),
   });
-  const deepSeekResult = await deepSeek.requestAiCompletion({
+  const firstResult = await helpers.requestAiCompletion({
+    sessionVideoId: "dQw4w9WgXcQ",
     maxTokens: 128,
     responseFormat: { type: "json_object" },
     messages: [{ role: "user", content: "Hello." }],
   });
-  assert.equal(deepSeekResult.text, "translated");
-  assert.deepEqual(deepSeekRequests[0].thinking, { type: "disabled" });
-  assert.deepEqual(deepSeekRequests[0].response_format, {
+  assert.equal(firstResult.text, "translated");
+  assert.equal(aiRequests[0].headers["x-opencode-session"], "ytd-dQw4w9WgXcQ");
+  assert.equal(aiRequests[0].body.thinking, undefined);
+  assert.deepEqual(aiRequests[0].body.response_format, {
     type: "json_object",
   });
+
+  // Bilibili IDs include a colon and part suffix and must stay header-safe.
+  await helpers.requestAiCompletion({
+    sessionVideoId: "bili:BV1a6Yx62EH4:p2",
+    maxTokens: 8,
+    messages: [{ role: "user", content: "Hello." }],
+  });
+  assert.equal(
+    aiRequests[1].headers["x-opencode-session"],
+    "ytd-bili:BV1a6Yx62EH4:p2",
+  );
 
   const backgroundSource = read("background.js");
   assert.equal(
@@ -648,7 +661,7 @@ test("provider response reader rejects bodies over 2 MiB", async () => {
   assert.match(result.error, /2 MiB limit/);
 });
 
-test("DeepSeek retries one empty transcript JSON response without response_format", async () => {
+test("OpenCode Go retries one empty transcript JSON response without response_format", async () => {
   const requests = [];
   const helpers = loadBackgroundHelpers({
     fetchImpl: async (url, options) => {
