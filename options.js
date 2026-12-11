@@ -24,6 +24,15 @@ const YTD_OPTIONS = (() => {
         "YouTube Digest uses DeepSeek V4 Flash via OpenCode Go for overviews, explanations, translation, and note polishing. ",
       deepseekLink: "Get your OpenCode Go API key",
       deepseekHelpSuffix: ".",
+      aiModelLabel: "Model",
+      refreshModels: "Fetch available models",
+      modelsHint:
+        "Fetch the current list and pick a model. OpenCode Go renames models occasionally.",
+      modelsLoading: "Fetching models…",
+      modelsLoaded: ({ count }) => `Loaded ${count} models.`,
+      modelsNone: "No chat models were returned.",
+      modelsFailed:
+        "Could not fetch models. Check your network and try again.",
       privacyNote:
         "When you use AI features, OpenCode Go receives the video transcript and relevant video context. Review OpenCode Go's terms and pricing before saving.",
       saveSettings: "Save settings",
@@ -93,6 +102,14 @@ const YTD_OPTIONS = (() => {
         "YouTube Digest 通过 OpenCode Go 使用 DeepSeek V4 Flash 生成概览、解释内容、翻译字幕和润色笔记。",
       deepseekLink: "获取你的 OpenCode Go API 密钥",
       deepseekHelpSuffix: "。",
+      aiModelLabel: "模型",
+      refreshModels: "拉取可用模型",
+      modelsHint:
+        "拉取最新列表后选择模型；OpenCode Go 偶尔会给模型改名。",
+      modelsLoading: "正在拉取模型…",
+      modelsLoaded: ({ count }) => `已拉取 ${count} 个模型。`,
+      modelsNone: "没有返回可用的对话模型。",
+      modelsFailed: "拉取模型失败，请检查网络后重试。",
       privacyNote:
         "使用 AI 功能时，OpenCode Go 会收到视频字幕及相关视频上下文。保存前请查看 OpenCode Go 的服务条款和价格。",
       saveSettings: "保存设置",
@@ -350,6 +367,9 @@ const YTD_OPTIONS = (() => {
     const form = doc.getElementById("settingsForm");
     const aiApiKeyInput = doc.getElementById("aiApiKey");
     const supadataApiKeyInput = doc.getElementById("supadataApiKey");
+    const aiModelSelect = doc.getElementById("aiModel");
+    const refreshModelsBtn = doc.getElementById("refreshModelsBtn");
+    const modelStatus = doc.getElementById("modelStatus");
     const customizationPrompt = doc.getElementById("customizationPrompt");
     const copyCustomizationPromptBtn = doc.getElementById(
       "copyCustomizationPromptBtn",
@@ -412,6 +432,75 @@ const YTD_OPTIONS = (() => {
       for (const element of statusStates.keys()) renderStatus(element);
     }
 
+    /**
+     * 用模型列表填充下拉框。没有列表时只显示当前模型，保证旧配置可见。
+     */
+    function renderModelOptions(models, selectedModel) {
+      aiModelSelect.innerHTML = "";
+      const entries = [...models];
+      if (
+        selectedModel &&
+        !entries.some((model) => model.id === selectedModel)
+      ) {
+        entries.unshift({ id: selectedModel, name: "" });
+      }
+      for (const model of entries) {
+        if (!model.id) continue;
+        const option = doc.createElement("option");
+        option.value = model.id;
+        option.textContent =
+          model.name && model.name !== model.id
+            ? `${model.name} (${model.id})`
+            : model.id;
+        aiModelSelect.appendChild(option);
+      }
+      aiModelSelect.value = selectedModel || entries[0]?.id || "";
+    }
+
+    /**
+     * 从 OpenCode Go 拉取对话模型。模型端点公开，不需要 API Key。
+     */
+    async function refreshModels() {
+      setStatus(modelStatus, "modelsLoading");
+      refreshModelsBtn.disabled = true;
+      try {
+        const response = await root.fetch(settingsApi.modelsUrl(), {
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        const models = (Array.isArray(data?.data) ? data.data : [])
+          .filter(
+            (model) =>
+              model &&
+              model.type === "chat" &&
+              typeof model.id === "string" &&
+              model.id,
+          )
+          .map((model) => ({
+            id: model.id,
+            name: typeof model.name === "string" ? model.name : "",
+          }));
+        if (!models.length) {
+          setStatus(modelStatus, "modelsNone");
+          return;
+        }
+        // 当前选择若已改名或下架，回退到默认模型，避免保存失效 ID。
+        const current = aiModelSelect.value;
+        const nextSelected = models.some((model) => model.id === current)
+          ? current
+          : models.some((model) => model.id === settingsApi.DEFAULTS.aiModel)
+            ? settingsApi.DEFAULTS.aiModel
+            : models[0].id;
+        renderModelOptions(models, nextSelected);
+        setStatus(modelStatus, "modelsLoaded", { count: models.length });
+      } catch (_error) {
+        setStatus(modelStatus, "modelsFailed");
+      } finally {
+        refreshModelsBtn.disabled = false;
+      }
+    }
+
     async function loadSettings() {
       try {
         const stored = await storage.get(settingsApi.STORAGE_KEY);
@@ -422,6 +511,8 @@ const YTD_OPTIONS = (() => {
 
         aiApiKeyInput.value = settings.aiApiKey;
         supadataApiKeyInput.value = settings.supadataApiKey;
+        renderModelOptions([], settings.aiModel);
+        setStatus(modelStatus, "modelsHint");
         if (migration.migrated) {
           await storage.set({ [settingsApi.STORAGE_KEY]: settings });
           setStatus(saveStatus, "migrationWarning");
@@ -447,6 +538,7 @@ const YTD_OPTIONS = (() => {
       const settings = settingsApi.normalize({
         aiApiKey: aiApiKeyInput.value,
         supadataApiKey: supadataApiKeyInput.value,
+        aiModel: aiModelSelect.value,
       });
 
       try {
@@ -495,6 +587,7 @@ const YTD_OPTIONS = (() => {
     }
 
     form.addEventListener("submit", saveSettings);
+    refreshModelsBtn.addEventListener("click", refreshModels);
     copyCustomizationPromptBtn.addEventListener(
       "click",
       copyCustomizationPrompt,

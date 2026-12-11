@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 
 const settings = require("../settings.js");
 
-test("OpenCode Go defaults use V4 Flash", () => {
+test("OpenCode Go defaults use V4.1 Flash", () => {
   const normalized = settings.normalize({
     provider: "unexpected",
     aiApiKey: "  example-key  ",
@@ -14,7 +14,7 @@ test("OpenCode Go defaults use V4 Flash", () => {
 
   assert.equal(normalized.provider, "opencode-go");
   assert.equal(normalized.aiBaseUrl, "https://opencode.ai/zen/go/v1");
-  assert.equal(normalized.aiModel, "deepseek-v4-flash");
+  assert.equal(normalized.aiModel, "example-model");
   assert.equal(normalized.aiApiKey, "example-key");
   assert.equal(normalized.supadataApiKey, "example-supadata");
   assert.equal(
@@ -49,6 +49,22 @@ test("legacy custom migration clears only the AI key and is idempotent", () => {
     aiApiKey: "new-deepseek-key",
   });
   assert.equal(configuredKey.aiApiKey, "new-deepseek-key");
+});
+
+test("a saved OpenCode Go model survives normalization", () => {
+  assert.equal(settings.DEFAULTS.aiModel, "deepseek-v4.1-flash");
+  assert.equal(
+    settings.normalize({ aiModel: "  glm-5.3  " }).aiModel,
+    "glm-5.3",
+  );
+  assert.equal(
+    settings.normalize({ aiModel: "bad model with spaces" }).aiModel,
+    settings.DEFAULTS.aiModel,
+  );
+  assert.equal(
+    settings.modelsUrl(),
+    "https://opencode.ai/zen/go/v1/models",
+  );
 });
 
 test("Supadata receives a canonical YouTube URL", () => {

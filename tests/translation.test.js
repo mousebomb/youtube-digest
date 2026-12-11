@@ -76,7 +76,7 @@ function loadBackgroundHelpers({
     provider: "opencode-go",
     aiApiKey: "test-key",
     aiBaseUrl: "https://opencode.ai/zen/go/v1",
-    aiModel: "deepseek-v4-flash",
+    aiModel: "deepseek-v4.1-flash",
   },
   fetchImpl = fetch,
   setTimeoutImpl = () => 0,

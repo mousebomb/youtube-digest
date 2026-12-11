@@ -1,6 +1,6 @@
 # Video Digest · YouTube + B站
 
-社区发行版 1.3.1，基于 zarazhangrui/youtube-digest v1.2.0（MIT）。原版 YouTube 功能和缓存键保持兼容。
+社区发行版 1.3.2，基于 zarazhangrui/youtube-digest v1.2.0（MIT）。原版 YouTube 功能和缓存键保持兼容。
 
 ## 安装
 

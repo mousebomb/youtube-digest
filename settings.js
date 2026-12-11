@@ -10,7 +10,7 @@ var YTD_SETTINGS = (() => {
     provider: "opencode-go",
     aiApiKey: "",
     aiBaseUrl: "https://opencode.ai/zen/go/v1",
-    aiModel: "deepseek-v4-flash",
+    aiModel: "deepseek-v4.1-flash",
     supadataApiKey: "",
   });
 
@@ -27,7 +27,7 @@ var YTD_SETTINGS = (() => {
           ? input.aiApiKey.trim()
           : "",
       aiBaseUrl: DEFAULTS.aiBaseUrl,
-      aiModel: DEFAULTS.aiModel,
+      aiModel: normalizeModel(input.aiModel),
       supadataApiKey:
         typeof input.supadataApiKey === "string"
           ? input.supadataApiKey.trim()
@@ -35,15 +35,29 @@ var YTD_SETTINGS = (() => {
     };
   }
 
+  // 模型 ID 由 OpenCode Go 提供，可能带点、横线、下划线和斜线。
+  function normalizeModel(value) {
+    const model = typeof value === "string" ? value.trim() : "";
+    return /^[A-Za-z0-9._:\/-]{1,128}$/.test(model)
+      ? model
+      : DEFAULTS.aiModel;
+  }
+
   function migrateLegacyCustom(input = {}) {
+    const migrated = isLegacyCustom(input);
+    // 旧自定义服务商的模型 ID 不属于 OpenCode Go，迁移时回退到默认模型。
     return {
-      settings: normalize(input),
-      migrated: isLegacyCustom(input),
+      settings: normalize(migrated ? { ...input, aiModel: "" } : input),
+      migrated,
     };
   }
 
   function chatCompletionsUrl() {
     return `${DEFAULTS.aiBaseUrl}/chat/completions`;
+  }
+
+  function modelsUrl() {
+    return `${DEFAULTS.aiBaseUrl}/models`;
   }
 
   function canonicalYouTubeUrl(videoId) {
@@ -61,6 +75,8 @@ var YTD_SETTINGS = (() => {
     normalize,
     migrateLegacyCustom,
     chatCompletionsUrl,
+    modelsUrl,
+    normalizeModel,
     canonicalYouTubeUrl,
   };
 })();

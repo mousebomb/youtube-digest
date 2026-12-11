@@ -1,4 +1,4 @@
-> **Community Bilibili edition 1.3.1**: YouTube + B站。安装、支持范围和隐私差异见 [BILIBILI.md](BILIBILI.md)。以下保留上游说明，其中 YouTube/Supadata 要求仅适用于 YouTube。
+> **Community Bilibili edition 1.3.2**: YouTube + B站。安装、支持范围和隐私差异见 [BILIBILI.md](BILIBILI.md)。以下保留上游说明，其中 YouTube/Supadata 要求仅适用于 YouTube。
 
 # YouTube Digest
 
@@ -94,10 +94,10 @@ YouTube Digest 需要你在自己的服务账号中准备两个 Key：
 
 ```text
 Base URL: https://opencode.ai/zen/go/v1
-Model: deepseek-v4-flash
+Model: deepseek-v4.1-flash（可在设置中换用其他模型）
 ```
 
-每个请求都会带上按当前视频生成的稳定 `x-opencode-session` 请求头，供 OpenCode Go 做路由和 prompt 缓存；请求不包含服务商专属的推理参数。设置中的接口地址和模型固定，只需要填写 OpenCode Go API Key。如果想使用其他服务或模型，请在设置中复制安全的自定义 prompt，让编程 Agent 修改你自己的本地副本。不要把任何 API Key 放进 prompt 或对话。
+每个请求都会带上按当前视频生成的稳定 `x-opencode-session` 请求头，供 OpenCode Go 做路由和 prompt 缓存；请求不包含服务商专属的推理参数。接口地址在设置中固定，模型默认为 `deepseek-v4.1-flash`，也可以从拉取到的列表中选择其他模型。你只需要填写 OpenCode Go API Key。如果想使用其他服务或模型，请在设置中复制安全的自定义 prompt，让编程 Agent 修改你自己的本地副本。不要把任何 API Key 放进 prompt 或对话。
 
 API Key 和设置保存在你设备上的 Chrome 扩展本地存储中。发布包不会包含或使用 `config.js`。
 
@@ -193,7 +193,7 @@ YouTube Digest 没有账号系统、广告、分析统计或行为追踪。Supad
 ### YouTube Digest 提示需要设置
 
 - 打开 **Settings**，保存 Supadata Key 和 OpenCode Go Key。
-- 本地定制版固定使用 OpenCode Go 和 `deepseek-v4-flash`，没有需要填写的 Base URL 或 Model 字段。
+- 本地定制版固定使用 OpenCode Go 接口。在设置中点击「拉取可用模型」获取最新模型列表，选择一个后保存即可。默认模型为 `deepseek-v4.1-flash`。
 - 如果设置提示旧的自定义服务已移除，请重新填写 OpenCode Go Key。旧 AI Key 已安全清除，避免被错误用于其他服务。
 
 ### 找不到字幕

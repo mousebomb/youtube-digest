@@ -136,6 +136,40 @@ textarea {
   color: var(--text);
 }
 
+select {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+}
+
+select:focus {
+  border-color: var(--accent);
+  outline: 3px solid rgba(200, 103, 79, 0.14);
+}
+
+.model-picker {
+  margin-top: 18px;
+}
+
+.model-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.model-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.model-row button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 input:focus,
 textarea:focus {
   border-color: var(--accent);

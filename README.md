@@ -1,4 +1,4 @@
-> **Community Bilibili edition 1.3.1**: YouTube + B站。安装、支持范围和隐私差异见 [BILIBILI.md](BILIBILI.md)。以下保留上游说明，其中 YouTube/Supadata 要求仅适用于 YouTube。
+> **Community Bilibili edition 1.3.2**: YouTube + B站。安装、支持范围和隐私差异见 [BILIBILI.md](BILIBILI.md)。以下保留上游说明，其中 YouTube/Supadata 要求仅适用于 YouTube。
 
 # YouTube Digest
 
@@ -92,10 +92,10 @@ This local build uses OpenCode Go as its only AI provider:
 
 ```text
 Base URL: https://opencode.ai/zen/go/v1
-Model: deepseek-v4-flash
+Model: deepseek-v4.1-flash (select another from Settings)
 ```
 
-Every request sends a stable `x-opencode-session` header derived from the current video, which OpenCode Go uses for routing and prompt caching. Requests omit provider-specific reasoning parameters. The endpoint and model are fixed in Settings, so the only AI credential you enter is your OpenCode Go API key. To use another provider or model, copy the safe customization prompt in Settings and give it to a coding agent for your local copy. Never add an API key to that prompt or chat.
+Every request sends a stable `x-opencode-session` header derived from the current video, which OpenCode Go uses for routing and prompt caching. Requests omit provider-specific reasoning parameters. The endpoint is fixed in Settings, the model defaults to `deepseek-v4.1-flash`, and you can pick another from the fetched list. The only AI credential you enter is your OpenCode Go API key. To use another provider or model, copy the safe customization prompt in Settings and give it to a coding agent for your local copy. Never add an API key to that prompt or chat.
 
 Keys and settings are stored in Chrome's local extension storage on your device. Release builds do not include or use `config.js`.
 
@@ -191,7 +191,7 @@ There is no YouTube Digest account system, advertising, analytics, or telemetry.
 ### YouTube Digest asks for setup
 
 - Open **Settings** and save both a Supadata key and an OpenCode Go key.
-- This local build uses the fixed OpenCode Go endpoint and `deepseek-v4-flash` model. There are no Base URL or Model fields to configure.
+- This local build uses the fixed OpenCode Go endpoint. Use **Fetch available models** in Settings to load the current model list, pick one, and save. The default model is `deepseek-v4.1-flash`.
 - If Settings says a legacy custom provider was removed, enter an OpenCode Go key. The old AI key was cleared so it could not be reused with the wrong service.
 
 ### No transcript is found

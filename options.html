@@ -81,7 +81,7 @@
             aria-label="Supported AI provider"
             data-i18n-aria-label="providerSummaryLabel"
           >
-            <span class="provider-name">DeepSeek V4 Flash (OpenCode Go)</span>
+            <span class="provider-name">OpenCode Go</span>
             <span class="provider-badge" data-i18n="providerBadge"
               >Supported in this version</span
             >
@@ -111,6 +111,25 @@
               >Get your OpenCode Go API key</a
             ><span data-i18n="deepseekHelpSuffix">.</span>
           </p>
+          <div class="model-picker">
+            <label for="aiModel" data-i18n="aiModelLabel">Model</label>
+            <div class="model-row">
+              <select id="aiModel" name="aiModel"></select>
+              <button
+                id="refreshModelsBtn"
+                type="button"
+                data-i18n="refreshModels"
+              >
+                Fetch available models
+              </button>
+            </div>
+            <p
+              class="help"
+              id="modelStatus"
+              role="status"
+              aria-live="polite"
+            ></p>
+          </div>
           <div class="privacy-note" data-i18n="privacyNote">
             When you use AI features, OpenCode Go receives the video transcript
             and relevant video context. Review OpenCode Go's terms and pricing
