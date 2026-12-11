@@ -19,7 +19,8 @@ importScripts("bilibili.js");
 
 const DEBUG = false;
 const AI_PROVIDER_IDLE_TIMEOUT_MS = 50_000;
-const AI_PROVIDER_HARD_TIMEOUT_MS = 120_000;
+// 长字幕的概览生成可能持续数分钟；流式分块会重置空闲计时，这里只兜总时长。
+const AI_PROVIDER_HARD_TIMEOUT_MS = 240_000;
 const AI_PROVIDER_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const debugLog = (...args) => {
   if (DEBUG) console.log(...args);
@@ -90,6 +91,7 @@ async function requestAiCompletion({
   temperature,
   responseFormat,
   sessionVideoId,
+  stream = false,
 }) {
   const settings = await getSettings();
   if (!settings.aiApiKey) {
@@ -107,6 +109,9 @@ async function requestAiCompletion({
   if (typeof temperature === "number") body.temperature = temperature;
   if (responseFormat) {
     body.response_format = responseFormat;
+  }
+  if (stream) {
+    body.stream = true;
   }
   // OpenCode Go 是 OpenAI 兼容接口，不识别 DeepSeek 官方的 thinking 参数。
   const headers = {
@@ -153,7 +158,9 @@ async function requestAiCompletion({
     // then send blank-line body chunks while a non-streaming request queues.
     resetIdleTimeout();
 
-    const data = await readBoundedAiResponse(response, resetIdleTimeout);
+    const data = await readBoundedAiResponse(response, resetIdleTimeout, {
+      stream,
+    });
     if (!response.ok) {
       const errorData = data && typeof data === "object" ? data : {};
       const error = new Error(
@@ -183,7 +190,7 @@ async function requestAiCompletion({
     }
     if (timeoutKind === "hard") {
       const timeoutError = new Error(
-        "OpenCode Go request exceeded the 120-second limit. Please Retry.",
+        "OpenCode Go request exceeded the 240-second limit. Please Retry.",
       );
       timeoutError.code = "AI_HARD_TIMEOUT";
       throw timeoutError;
@@ -195,7 +202,47 @@ async function requestAiCompletion({
   }
 }
 
-async function readBoundedAiResponse(response, onActivity) {
+/**
+ * 汇总 OpenAI 兼容的 SSE 流。返回 null 表示响应体不是 SSE（例如服务端忽略
+ * stream 参数或返回错误 JSON），调用方再按普通 JSON 解析。
+ */
+function parseSseCompletion(text) {
+  let content = "";
+  let sawEvent = false;
+  for (const line of String(text).split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("data:")) continue;
+    const payload = trimmed.slice(5).trim();
+    if (!payload) continue;
+    if (payload === "[DONE]") {
+      sawEvent = true;
+      break;
+    }
+    let event;
+    try {
+      event = JSON.parse(payload);
+    } catch (_error) {
+      continue;
+    }
+    sawEvent = true;
+    if (event?.error) {
+      throw new Error(event.error.message || "OpenCode Go stream error");
+    }
+    const choice = event?.choices?.[0];
+    if (typeof choice?.delta?.content === "string") {
+      content += choice.delta.content;
+    } else if (
+      !content &&
+      typeof choice?.message?.content === "string"
+    ) {
+      // 部分兼容实现会在最后一个事件里给出完整 message。
+      content = choice.message.content;
+    }
+  }
+  return sawEvent ? content : null;
+}
+
+async function readBoundedAiResponse(response, onActivity, { stream = false } = {}) {
   const reader = response.body?.getReader?.();
   if (reader) {
     const decoder = new TextDecoder();
@@ -217,6 +264,12 @@ async function readBoundedAiResponse(response, onActivity) {
       responseText += decoder.decode(value, { stream: true });
     }
     responseText += decoder.decode();
+    if (stream && response.ok) {
+      const streamed = parseSseCompletion(responseText);
+      if (streamed !== null) {
+        return { choices: [{ message: { content: streamed } }] };
+      }
+    }
     return JSON.parse(responseText.trimStart());
   }
 
@@ -230,6 +283,12 @@ async function readBoundedAiResponse(response, onActivity) {
       const error = new Error("OpenCode Go response exceeded the 2 MiB limit.");
       error.code = "AI_RESPONSE_TOO_LARGE";
       throw error;
+    }
+    if (stream && response.ok) {
+      const streamed = parseSseCompletion(responseText);
+      if (streamed !== null) {
+        return { choices: [{ message: { content: streamed } }] };
+      }
     }
     return JSON.parse(responseText.trimStart());
   }
@@ -1006,6 +1065,7 @@ async function handleAnalyzeTranscript(
       sessionVideoId: videoId,
       maxTokens: 8192,
       responseFormat: { type: "json_object" },
+      stream: true,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },

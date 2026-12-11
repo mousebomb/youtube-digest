@@ -558,7 +558,7 @@ test("blank-line chunks reset provider idle timeout and valid JSON succeeds", as
   assert.equal(result.text, "translated");
   assert.equal(timers.createdCount(50_000), 5);
   assert.equal(timers.activeCount(50_000), 0);
-  assert.equal(timers.activeCount(120_000), 0);
+  assert.equal(timers.activeCount(240_000), 0);
 });
 
 test("provider idle silence aborts with a distinct Retry-able error", async () => {
@@ -591,7 +591,7 @@ test("provider idle silence aborts with a distinct Retry-able error", async () =
   assert.equal(result.success, false);
   assert.equal(result.code, "AI_IDLE_TIMEOUT");
   assert.match(result.error, /inactive for 50 seconds.*Retry/i);
-  assert.equal(timers.activeCount(120_000), 0);
+  assert.equal(timers.activeCount(240_000), 0);
 });
 
 test("blank-line keepalives cannot evade the provider hard cap", async () => {
@@ -630,11 +630,11 @@ test("blank-line keepalives cannot evade the provider hard cap", async () => {
   releaseRead();
   await nextTurn();
   assert.equal(timers.activeCount(50_000), 1);
-  timers.fireActive(120_000);
+  timers.fireActive(240_000);
   const result = await request;
   assert.equal(result.success, false);
   assert.equal(result.code, "AI_HARD_TIMEOUT");
-  assert.match(result.error, /120-second limit.*Retry/i);
+  assert.match(result.error, /240-second limit.*Retry/i);
   assert.equal(timers.activeCount(50_000), 0);
 });
 
@@ -648,6 +648,31 @@ test("provider response reader accepts leading whitespace before JSON", async ()
   const result = await helpers.callAiTranslation("Translate.", "Hello.");
   assert.equal(result.success, true);
   assert.equal(result.text, "ok");
+});
+
+test("streamed analysis responses assemble SSE deltas", async () => {
+  const requests = [];
+  const helpers = loadBackgroundHelpers({
+    fetchImpl: async (_url, options) => {
+      requests.push(JSON.parse(options.body));
+      return streamingResponse([
+        encode('data: {"choices":[{"delta":{"content":"{\\\"chapters\\\":"}}]}\n\n'),
+        encode(': keepalive\n\n'),
+        encode('data: {"choices":[{"delta":{"content":[]}}]}\n\n'),
+        encode('data: {"choices":[{"delta":{"content":"[]}"}}]}\n\n'),
+        encode("data: [DONE]\n\n"),
+      ]);
+    },
+  });
+  const result = await helpers.requestAiCompletion({
+    sessionVideoId: "dQw4w9WgXcQ",
+    maxTokens: 128,
+    stream: true,
+    responseFormat: { type: "json_object" },
+    messages: [{ role: "user", content: "Hello." }],
+  });
+  assert.equal(result.text, '{"chapters":[]}');
+  assert.equal(requests[0].stream, true);
 });
 
 test("provider response reader rejects bodies over 2 MiB", async () => {
